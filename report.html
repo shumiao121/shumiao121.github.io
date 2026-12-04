@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Report or remove a photo — Kaleap</title>
+<style>
+  :root{ --bg:#fff; --ink:#1a1a1a; --muted:#5c5c5c; --rule:#e2e2e2; --link:#0a58ca }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#141414; --ink:#e6e6e6; --muted:#9a9a9a; --rule:#2e2e2e; --link:#7fb3ff }
+  }
+  *{ box-sizing:border-box }
+  body{ background:var(--bg); color:var(--ink); margin:0;
+        font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",Helvetica,Arial,sans-serif;
+        -webkit-text-size-adjust:100% }
+  main{ max-width:44rem; margin:0 auto; padding:3rem 1.25rem 6rem }
+  h1{ font-size:1.7rem; line-height:1.25; margin:0 0 1.5rem }
+  h2{ font-size:1.12rem; margin:2.4rem 0 .6rem; padding-top:1.2rem; border-top:1px solid var(--rule) }
+  p{ margin:0 0 .9rem }
+  ul{ margin:0 0 1rem; padding-left:1.3rem } li{ margin:.3rem 0 }
+  a{ color:var(--link); overflow-wrap:anywhere }
+  hr{ border:0; border-top:1px solid var(--rule); margin:2rem 0 }
+  strong{ font-weight:600 }
+  h3{ font-size:1rem; margin:1.6rem 0 .5rem }
+  blockquote{ margin:1.2rem 0; padding:.9rem 1rem; border-left:3px solid var(--link);
+               background:rgba(127,179,255,.10); border-radius:0 6px 6px 0 }
+  blockquote p{ margin:0 }
+  table{ border-collapse:collapse; width:100%; margin:1rem 0; font-size:.95rem }
+  th,td{ border:1px solid var(--rule); padding:.5rem .6rem; text-align:left; vertical-align:top }
+  th{ font-weight:600 }
+</style>
+</head><body><main>
+<h1>Report a photo or ask us to remove it — Kaleap Spots</h1>
+<p>Spots is the part of Kaleap where our editors and users share photos taken at photo spots. If a photo there shows you, your child or something that should not be public, tell us here. <strong>You do not need the Kaleap app or an account.</strong></p>
+<h2>If you use the Kaleap app</h2>
+<p>Open the photo, tap <strong>…</strong> and choose <strong>Report</strong>. The reasons &quot;This is me / my child&quot;, &quot;Involves a minor&quot; and &quot;Sexual content&quot; hide the photo straight away while we review it. You can also block the person who posted it from the same menu.</p>
+<h2>If you don&#x27;t use the app</h2>
+<p>Use the form below, or email <strong>wandou121@gmail.com</strong> with the subject &quot;Spots removal&quot;.</p>
+<p>Tell us as much as you can so we can find the photo: the spot&#x27;s name, roughly when you saw it, the name shown under the photo, and what is in it. If you have a link to the photo file, paste it — we can then hide it at once.</p>
+<form id="td" style="margin:1.2rem 0 2rem;padding:1rem;border:1px solid var(--rule);border-radius:8px">
+<p><label>What is wrong<br><select name="reason" style="width:100%;padding:.5rem;font:inherit">
+<option value="me_private">This shows me or my child and I didn't agree</option>
+<option value="minor">It involves a minor</option>
+<option value="sexual">Sexual content or nudity</option>
+<option value="harassment">Harassment or hate</option>
+<option value="copyright">It uses my copyrighted work</option>
+<option value="other">Something else</option></select></label></p>
+<p><label>Which photo (spot name, name shown under the photo, when you saw it, what is in it)<br>
+<textarea name="details" rows="4" required style="width:100%;padding:.5rem;font:inherit"></textarea></label></p>
+<p><label>Link to the photo file, if you have one<br><input name="url" type="url" style="width:100%;padding:.5rem;font:inherit"></label></p>
+<p><label>Your email, if you want to hear back (optional)<br><input name="contact" type="email" style="width:100%;padding:.5rem;font:inherit"></label></p>
+<p><button type="submit" style="padding:.6rem 1.2rem;font:inherit">Send report</button> <span id="tdmsg"></span></p>
+</form>
+<script>
+document.getElementById('td').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target), msg = document.getElementById('tdmsg');
+  msg.textContent = 'Sending…';
+  try {
+    const r = await fetch('https://paspqyvdwdqyeqkiffgr.supabase.co/functions/v1/spots-takedown', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(f)) });
+    msg.textContent = r.ok ? 'Thank you — we received your report.' :
+      (r.status === 429 ? 'Too many reports from this network today — please email us instead.' : 'Something went wrong — please email us instead.');
+    if (r.ok) e.target.reset();
+  } catch (_) { msg.textContent = 'Something went wrong — please email us instead.'; }
+});
+</script>
+<h2>What happens next</h2>
+<ul><li><strong>Intimate images shared without consent, and anything involving a minor:</strong> we act within <strong>48 hours</strong>, usually much sooner.</li><li><strong>Everything else:</strong> within <strong>24 hours</strong>.</li><li>If you left a contact address, we tell you what we did. We never pass your report or your address to the person who posted the photo.</li></ul>
+<p>Photos that appear to show the sexual abuse of a child are removed and reported to the National Center for Missing &amp; Exploited Children, as US law requires.</p>
+<h2>Copyright</h2>
+<p>If a photo uses your copyrighted work, see our <strong>copyright page</strong>: <a href="https://shumiao121.github.io/kaleap-legal/copyright.html">https://shumiao121.github.io/kaleap-legal/copyright.html</a></p>
+</main></body></html>

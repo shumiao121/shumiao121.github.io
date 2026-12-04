@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaleap 打卡管理台</title>
+<!-- 连接配置:tools/admin_config.sh 从 tools/.env.local 生成(不进仓库)。连的是 app 用的那个 EU 库。 -->
+<script src="config.js"></script>
+<style>
+  :root { --amber:#FFB300; --bg:#0e0e10; --card:#1b1b1e; --line:#2a2a2e; --muted:#8a8a90; --red:#FF5E6C; --green:#8fd15b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#fff; font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
+  header { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  .who { color:var(--muted); font-size:12px; margin-left:auto; }
+  button, select, input, textarea { font:inherit; }
+  button { cursor:pointer; border:none; border-radius:8px; padding:7px 11px; background:#26262b; color:#fff; }
+  button.p { background:var(--amber); color:#000; font-weight:700; }
+  button.ok { background:#26331f; color:var(--green); }
+  button.bad { background:#3a2228; color:var(--red); }
+  button.danger { background:var(--red); color:#fff; }
+  .tabs { display:flex; gap:6px; padding:10px 16px 0; flex-wrap:wrap; }
+  .tab { background:var(--card); color:var(--muted); border:1px solid var(--line); }
+  .tab.on { background:var(--amber); color:#000; border-color:var(--amber); font-weight:700; }
+  .tab .n { display:inline-block; min-width:18px; padding:0 5px; border-radius:9px; background:var(--red); color:#fff; font-size:11px; margin-left:4px; }
+  main { padding:14px 16px 80px; max-width:980px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+  .card .img { width:180px; height:240px; border-radius:8px; background:#000; flex:none; overflow:hidden; position:relative; cursor:pointer; }
+  .card .img img { width:100%; height:100%; object-fit:cover; }
+  .card .img.blur img { filter:blur(22px); }
+  .card .img.blur::after { content:'可能不适,点一下看'; position:absolute; inset:auto 0 8px; text-align:center; font-size:12px; color:#fff; }
+  .card .body { flex:1; min-width:220px; }
+  .t { font-weight:600; }
+  .sub { color:var(--muted); font-size:13px; margin-top:2px; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:20px; margin:4px 6px 0 0; background:#26262b; color:var(--muted); }
+  .b-red { background:rgba(255,94,108,.18); color:var(--red); }
+  .b-amb { background:rgba(255,179,0,.18); color:var(--amber); }
+  .b-grn { background:rgba(143,209,91,.15); color:var(--green); }
+  .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .empty { color:var(--muted); text-align:center; padding:40px 0; }
+  .err { color:var(--red); font-size:13px; min-height:18px; }
+  .hidden { display:none !important; }
+  #login { max-width:340px; margin:14vh auto; padding:24px; }
+  #login input { width:100%; padding:11px 12px; margin:8px 0; border-radius:8px; border:1px solid var(--line); background:var(--card); color:#fff; }
+  #login button { width:100%; margin-top:8px; padding:11px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; }
+  .ph { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:12px; }
+  .ph img { width:100%; aspect-ratio:3/4; object-fit:cover; display:block; background:#000; }
+  .ph .m { padding:6px; display:flex; flex-direction:column; gap:4px; }
+  .ph .row { display:flex; gap:4px; flex-wrap:wrap; }
+  .ph button { padding:3px 7px; font-size:12px; }
+  form.ed { display:grid; grid-template-columns:120px 1fr; gap:8px 10px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  form.ed label { color:var(--muted); font-size:13px; }
+  form.ed input, form.ed select, form.ed textarea { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#111; color:#fff; }
+  form.ed textarea { min-height:52px; }
+  .need { color:var(--red); }
+  .tbl { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .tbl th, .tbl td { padding:8px 10px; text-align:left; border-bottom:1px solid var(--line); font-size:13px; vertical-align:top; }
+  .tbl th { color:var(--muted); font-weight:600; }
+  .mono { font-family:ui-monospace,monospace; font-size:12px; }
+  .muted { color:var(--muted); }
+  .bar { display:flex; gap:8px; align-items:center; margin:0 0 12px; flex-wrap:wrap; }
+  .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#2b2b30; padding:10px 16px; border-radius:10px; font-size:14px; z-index:9; }
+  @media (max-width:600px) { form.ed { grid-template-columns:1fr; } .card .img { width:100%; height:300px; } }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>Kaleap 打卡管理台</h1>
+  <p class="muted" style="font-size:13px">填编辑账号的邮箱,点「发登录链接」,去邮箱点链接就进来了,不用密码。</p>
+  <input id="email" type="email" placeholder="邮箱" autocomplete="username">
+  <button class="p" id="linkBtn" style="width:100%;margin-top:4px;padding:11px">发登录链接到邮箱</button>
+  <p class="muted" style="font-size:12px;margin:14px 0 4px">或者用密码登录:</p>
+  <input id="pw" type="password" placeholder="密码" autocomplete="current-password">
+  <div class="err" id="loginErr"></div>
+  <button id="loginBtn">用密码登录</button>
+  <p style="margin-top:14px;font-size:13px"><a href="#" id="forgot" style="color:var(--amber)">忘记密码 / 第一次设密码</a>
+    <span class="muted">—— 填上邮箱再点,会收到一封设密码的邮件,点邮件里的链接回到这一页设新密码</span></p>
+</div>
+
+<div id="setpw" class="hidden" style="max-width:340px;margin:14vh auto;padding:24px">
+  <h1>设新密码</h1>
+  <p class="muted" style="font-size:13px">至少 10 位。这个密码只有你知道,我们这边看不到。</p>
+  <input id="pw1" type="password" placeholder="新密码" autocomplete="new-password" style="width:100%;padding:11px 12px;margin:8px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:#fff">
+  <input id="pw2" type="password" placeholder="再输一次" autocomplete="new-password" style="width:100%;padding:11px 12px;margin:8px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:#fff">
+  <div class="err" id="pwErr"></div>
+  <button class="p" id="pwBtn" style="width:100%;margin-top:8px;padding:11px">保存新密码并进入</button>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>Kaleap 打卡管理台</h1>
+    <button id="rebuild" title="审核、下架时会自动重建;这里手动再来一次">重建清单</button>
+    <span class="who" id="who"></span>
+    <button id="chpw">改密码</button>
+    <button id="logout">退出</button>
+  </header>
+  <div class="tabs" id="tabs"></div>
+  <main id="list"><div class="empty">加载中…</div></main>
+</div>
+
+<script type="module">
+// 钉死版本(不用 @2 这种浮动标签)
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm'
+
+const CFG = window.KALEAP_ADMIN
+if (!CFG || !CFG.url || !CFG.key) {
+  document.body.innerHTML = '<p style="padding:40px;color:#FF5E6C">缺 admin/config.js —— 先在仓库里跑 <code>bash tools/admin_config.sh</code></p>'
+  throw new Error('no config')
+}
+const sb = createClient(CFG.url, CFG.key)
+const PUB = `${CFG.url}/storage/v1/object/public/photos-public/`
+const $ = s => document.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
+const ago = t => { const h = (Date.now() - new Date(t)) / 36e5; return h < 1 ? `${Math.round(h*60)} 分钟前` : h < 48 ? `${Math.round(h)} 小时前` : `${Math.round(h/24)} 天前` }
+const toast = m => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = m; document.body.append(d); setTimeout(() => d.remove(), 2600) }
+
+const REJECT = { wrong_spot:'位置对不上', blurry:'太糊或太暗', child:'有能认出的孩子', policy:'不符合社区规则' }
+const REASON = { sexual:'色情裸露', minor:'涉及未成年', me_private:'这是我 / 私密影像', violence:'暴力血腥', harassment:'骚扰冒犯',
+  copyright:'版权', spam:'垃圾广告', wrong_spot:'不是这个机位', unsafe_spot:'危险拍法', other:'其他' }
+const FAST = new Set(['me_private'])   // 私密影像 48 小时;其余 24 小时
+// 编辑一句话:只给作者看(手机上按语言翻译预设;自己写的原样显示)
+const ENOTE = { framing:'站位好,构图稳', light:'光很漂亮', angle:'这个角度很少见', scale:'人和景的比例很舒服', story:'很有故事感' }
+// 这个机位还缺(手机上显示「还缺:夜景 · 双人」;有人补上了就从这里拿掉)
+const GAPS = { night:'夜景', sunrise:'日出', golden:'黄金时刻', snow:'雪天', rain:'雨天', autumn:'秋色', bloom:'花季', duo:'双人', group:'多人', vertical:'竖拍', wide:'广角全景' }
+
+const TABS = [
+  ['quick', '＋ 快速添加'], ['review', '待审'], ['reports', '举报'], ['spots', '机位'], ['themes', '本周题目'], ['cities', '城市'],
+  ['takedown', '下架申请'], ['editors', '管理员'], ['config', '开关'], ['log', '操作日志'], ['usage', '用量'],
+]
+let tab = 'quick'
+
+async function admin(action, body = {}) {
+  const { data, error } = await sb.functions.invoke('spots-admin', { body: { action, ...body } })
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m } catch {} ; throw new Error(m) }
+  return data
+}
+async function signed(bucket, path) {
+  const { data } = await sb.storage.from(bucket).createSignedUrl(path, 600)
+  return data?.signedUrl || ''
+}
+
+// ── 登录 ──────────────────────────────────────────────────────────────
+$('#loginBtn').onclick = async () => {
+  $('#loginErr').textContent = ''
+  const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#pw').value })
+  if (error) { $('#loginErr').textContent = '登录失败:' + error.message; return }
+  boot()
+}
+$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload() }
+// 改密码(登录后任何管理员都能改自己的):复用「设新密码」那一屏(输入框是密码框,不明文)
+$('#chpw').onclick = () => {
+  $('#app').classList.add('hidden'); $('#setpw').classList.remove('hidden')
+  $('#pw1').value = ''; $('#pw2').value = ''; $('#pwErr').textContent = ''
+}
+// 邮件登录链接:不用密码。shouldCreateUser:false —— 只对已有账号发,别人填自己的邮箱也建不了号;
+// 有号但不是编辑,boot() 里 is_admin 那一关照样挡住。
+$('#linkBtn').onclick = async () => {
+  const email = $('#email').value.trim()
+  if (!email) { $('#loginErr').textContent = '先填邮箱'; return }
+  $('#loginErr').textContent = '发送中…'
+  const { error } = await sb.auth.signInWithOtp({
+    email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname },
+  })
+  $('#loginErr').textContent = error ? '没发出去:' + error.message : '已发,去邮箱点「Log In」链接(1 小时内有效)。在哪台设备点,就在哪台登录。'
+}
+// 点邮件链接回来:地址栏里带着登录凭证,supabase-js 自己读进来 → 进后台
+sb.auth.onAuthStateChange(ev => {
+  if (ev === 'SIGNED_IN' && !$('#login').classList.contains('hidden')) {
+    history.replaceState(null, '', location.pathname); boot()
+  }
+})
+// 忘记密码:发一封重设邮件,链接回到这一页(要在 Supabase → Authentication → URL Configuration 的 Redirect URLs 里放行这个地址)
+$('#forgot').onclick = async e => {
+  e.preventDefault()
+  const email = $('#email').value.trim()
+  if (!email) { $('#loginErr').textContent = '先在上面填邮箱'; return }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })
+  $('#loginErr').textContent = error ? '没发出去:' + error.message : '已发邮件,去邮箱点链接(几分钟内有效)'
+}
+sb.auth.onAuthStateChange(ev => {
+  if (ev === 'PASSWORD_RECOVERY') { $('#login').classList.add('hidden'); $('#setpw').classList.remove('hidden') }
+})
+$('#pwBtn').onclick = async () => {
+  const a = $('#pw1').value, b = $('#pw2').value
+  if (a.length < 10) { $('#pwErr').textContent = '至少 10 位'; return }
+  if (a !== b) { $('#pwErr').textContent = '两次不一样'; return }
+  const { error } = await sb.auth.updateUser({ password: a })
+  if (error) { $('#pwErr').textContent = '没改成:' + error.message; return }
+  $('#setpw').classList.add('hidden'); history.replaceState(null, '', location.pathname); toast('密码已设好,以后用邮箱 + 这个密码登录'); boot()
+}
+$('#rebuild').onclick = async () => { try { const r = await admin('rebuild'); toast(`清单已重建:${(r.countries||[]).join(', ') || '还没有发布的机位'}`) } catch (e) { toast('失败:' + e.message) } }
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession()
+  if (!session) return
+  const { data: isAdmin } = await sb.rpc('is_admin')
+  if (!isAdmin) { $('#loginErr').textContent = '这个账号不在 admins 表里'; await sb.auth.signOut(); return }
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden')
+  $('#who').textContent = session.user.email
+  await renderTabs(); render()
+}
+
+async function renderTabs() {
+  const [{ count: nr }, { count: nrep }] = await Promise.all([
+    sb.from('photos').select('id', { count: 'exact', head: true }).eq('status', 'pending_review'),
+    sb.from('reports').select('id', { count: 'exact', head: true }).eq('state', 'open'),
+  ])
+  const n = { review: nr, reports: nrep }
+  $('#tabs').innerHTML = TABS.map(([k, l]) =>
+    `<button class="tab ${k === tab ? 'on' : ''}" data-t="${k}">${l}${n[k] ? `<span class="n">${n[k]}</span>` : ''}</button>`).join('')
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tab = b.dataset.t; editing = null; editingTheme = null; renderTabs(); render() })
+}
+
+async function render() {
+  $('#list').innerHTML = '<div class="empty">加载中…</div>'
+  try { await ({ quick, review, reports, spots, themes, cities, takedown, editors, config, log, usage })[tab]() }
+  catch (e) { $('#list').innerHTML = `<div class="empty">出错:${esc(e.message)}</div>` }
+}
+async function act(fn, ok) { try { await fn(); toast(ok); await renderTabs(); render() } catch (e) { toast('失败:' + e.message) } }
+
+const spotName = async ids => {
+  if (!ids.length) return {}
+  const { data } = await sb.from('spots').select('id,name,name_zh,kind').in('id', [...new Set(ids)])
+  return Object.fromEntries((data || []).map(s => [s.id, (s.kind === 'theme' ? '【题目】' : '') + (s.name_zh || s.name)]))
+}
+const spotRows = async ids => {
+  if (!ids.length) return {}
+  const { data } = await sb.from('spots').select('id,kind,wanted').in('id', [...new Set(ids)])
+  return Object.fromEntries((data || []).map(s => [s.id, s]))
+}
+
+// ── 快速添加:拍照 → 起个名字 → 发布。其余全自动,不急的信息以后在「机位」里补 ─────────────
+let quickFix = null
+async function quick() {
+  quickFix = null
+  $('#list').innerHTML = `
+    <div class="card" id="qCard" style="display:block;max-width:560px">
+      <div class="t" style="font-size:17px">① 拍照或选照片(电脑上可以直接拖进这个框)</div>
+      <input type="file" id="qPick" accept="image/*" multiple style="margin:10px 0">
+      <div class="sub" id="qPhotos">可以一次选多张。</div>
+      <div class="t" style="font-size:17px;margin-top:18px">② 起个名字</div>
+      <input id="qName" placeholder="比如:国贸天桥北口 / Battery Spencer" style="width:100%;padding:11px 12px;margin:8px 0;border-radius:8px;border:1px solid var(--line);background:#111;color:#fff;font-size:16px">
+      <div class="sub" id="qLoc">📍 定位中…(站在拍照的位置上)</div>
+      <input id="qCoord" placeholder="在电脑上:粘贴坐标或谷歌 / 苹果地图链接(可选)" style="width:100%;padding:9px 12px;margin:6px 0;border-radius:8px;border:1px solid var(--line);background:#111;color:#fff">
+      <div class="t" style="font-size:17px;margin-top:18px">③ 发布</div>
+      <div class="acts" style="flex-direction:column;align-items:stretch">
+        <button class="p" id="qOk" style="padding:13px;font-size:16px">发布(这里安全)</button>
+        <button class="bad" id="qCaution" style="padding:13px;font-size:16px">发布(要注意安全:崖边、水边、车流旁…)</button>
+      </div>
+      <div class="sub" id="qMsg" style="margin-top:10px"></div>
+      <div id="upq" style="margin-top:8px"></div>
+      <div class="sub" style="margin-top:14px">半径 50 米,城市自动归。拍摄提示、最佳时段这些以后在「机位」里补。<br>
+        栏杆外、无护栏崖边、水里、铁轨车道、私宅这类地方:别建。</div>
+    </div>`
+  let files = [], photoFix = null
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(p => {
+      quickFix = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }
+      if (!photoFix) $('#qLoc').textContent = `📍 已定位(误差约 ${Math.round(p.coords.accuracy)} 米)${p.coords.accuracy > 50 ? ' —— 偏大,到开阔处刷新一下页面' : ''}`
+    }, err => { if (!photoFix) $('#qLoc').textContent = '📍 拿不到这台设备的位置(' + err.message + ')—— 选一张带 GPS 的照片也行' },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
+  } else { $('#qLoc').textContent = '📍 这个浏览器拿不到位置 —— 选一张带 GPS 的照片也行' }
+  const qCard = $('#qCard')
+  qCard.ondragover = e => { e.preventDefault(); qCard.style.borderColor = 'var(--amber)' }
+  qCard.ondragleave = () => { qCard.style.borderColor = '' }
+  qCard.ondrop = async e => {
+    e.preventDefault(); qCard.style.borderColor = ''
+    await takeQ([...e.dataTransfer.files].filter(x => x.type.startsWith('image/') || /\.(jpe?g|png|heic)$/i.test(x.name)))
+  }
+  $('#qPick').onchange = async e => takeQ([...e.target.files])
+  async function takeQ(fs) {
+    files = fs
+    $('#qPhotos').textContent = `已选 ${files.length} 张`
+    for (const f of files) {
+      const m = await readExif(f)
+      if (m.lat != null) { photoFix = m; $('#qLoc').textContent = `📍 用照片「${f.name}」里的位置`; break }
+    }
+  }
+  const go = async (safety) => {
+    const name = $('#qName').value.trim()
+    if (!files.length) { toast('先拍照或选照片'); return }
+    if (!name) { toast('起个名字'); return }
+    const fix = parseCoord($('#qCoord').value) || photoFix || quickFix
+    if (!fix) { toast('还没有位置:等定位,或选一张带 GPS 的照片'); return }
+    let note = null
+    if (safety === 'caution') {
+      note = prompt('一句安全提醒(比如:崖边没有护栏,别越过矮墙)')
+      if (!note) return
+    }
+    $('#qOk').disabled = $('#qCaution').disabled = true
+    try {
+      $('#qMsg').textContent = '找城市…'
+      const city = await cityFor(fix.lat, fix.lng)
+      $('#qMsg').textContent = '建机位…'
+      const zh = /[\u4e00-\u9fff]/.test(name)
+      const row = {
+        name, name_zh: zh ? name : null, lat: +fix.lat.toFixed(6), lng: +fix.lng.toFixed(6),
+        heading_deg: photoFix?.heading != null ? Math.round(photoFix.heading) % 360 : null,
+        radius_m: 50, safety, safety_note: note, safety_note_zh: note && /[\u4e00-\u9fff]/.test(note) ? note : null,
+        city_code: city, status: 'published', updated_at: new Date().toISOString(),
+      }
+      const { data, error } = await sb.from('spots').insert(row).select()
+      if (error) throw error
+      await uploadPhotos(data[0].id, files, 0)
+      try { await admin('rebuild') } catch {}
+      $('#qMsg').innerHTML = `<b style="color:var(--green)">✓ 已发布「${esc(name)}」</b> —— 用户 1 公里内会看到「附近有机位」,走到 50 米内照片自动滑出。最晚 1 小时推到用户手机(打开打卡板块马上刷新)。`
+      files = []; $('#qPick').value = ''; $('#qName').value = ''; $('#qPhotos').textContent = '可以接着加下一个。'
+    } catch (e) {
+      $('#qMsg').textContent = '没成功:' + (e.message || e)
+    } finally {
+      $('#qOk').disabled = $('#qCaution').disabled = false
+    }
+  }
+  $('#qOk').onclick = () => go('ok')
+  $('#qCaution').onclick = () => go('caution')
+}
+
+// 位置一个格子:「40.7033, -73.9881」,或谷歌地图(…/@40.7,-73.9,17z、?q=40.7,-73.9)、苹果地图(?ll=40.7,-73.9)链接
+function parseCoord(t) {
+  const m = String(t).match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/)
+  if (!m) return null
+  const lat = +m[1], lng = +m[2]
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null
+  return { lat, lng }
+}
+
+// 机位归哪座城:50 公里内已有的城直接用;没有就按位置查城市名(OpenStreetMap,只发机位坐标)并新建
+async function cityFor(lat, lng) {
+  const { data: cs } = await sb.from('cities').select('code,lat,lng')
+  const R = 6371, rad = d => d * Math.PI / 180
+  const km = c => 2 * R * Math.asin(Math.sqrt(Math.sin(rad(c.lat - lat) / 2) ** 2 +
+    Math.cos(rad(lat)) * Math.cos(rad(c.lat)) * Math.sin(rad(c.lng - lng) / 2) ** 2))
+  const near = (cs || []).filter(c => c.lat != null).map(c => [c, km(c)]).sort((a, b) => a[1] - b[1])[0]
+  if (near && near[1] <= 50) return near[0].code
+  const q = l => fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lng}&accept-language=${l}`).then(r => r.json())
+  let en = null, zh = null
+  try { [en, zh] = await Promise.all([q('en'), q('zh-CN')]) } catch {}
+  const pick = j => j?.address && String(j.address.city || j.address.town || j.address.county || j.address.state || '').split(';')[0] || null
+  let name = pick(en), nameZh = pick(zh)
+  let country = (en?.address?.country_code || '').toUpperCase()
+  if (!name || !country) {
+    name = prompt('没查到城市名,手动填一个(英文,比如 Beijing)')
+    if (!name) throw new Error('需要城市名')
+    country = (prompt('国家代码(中国 CN、美国 US、韩国 KR、日本 JP)', 'US') || 'US').toUpperCase()
+  }
+  let code = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 12) || 'city'
+  if ((cs || []).some(c => c.code === code)) code = code + Math.floor(Math.random() * 90 + 10)
+  const { error } = await sb.from('cities').insert({ code, name, name_zh: nameZh || null, country, lat: +lat.toFixed(4), lng: +lng.toFixed(4) })
+  if (error) throw error
+  return code
+}
+
+// ── 待审:用户照片 100% 人工过目 ─────────────────────────────────────────
+async function review() {
+  const { data, error } = await sb.from('photos')
+    .select('id,spot_id,source,needs_attention,mod_scores,mod_provider,created_at,display_name,consent_people,consent_no_kids,person_count,w,h')
+    .eq('status', 'pending_review').order('needs_attention', { ascending: false }).order('created_at').limit(50)
+  if (error) throw error
+  if (!data.length) { $('#list').innerHTML = '<div class="empty">没有待审照片</div>'; return }
+  const names = await spotName(data.map(p => p.spot_id))
+  const rows = await spotRows(data.map(p => p.spot_id))
+  const urls = await Promise.all(data.map(p => signed('photos-pending', `u/${p.id}/full.jpg`)))
+  $('#list').innerHTML = data.map((p, i) => {
+    const sp = rows[p.spot_id] || {}
+    const gaps = (sp.wanted || []).filter(g => GAPS[g])
+    const sc = p.mod_scores || {}
+    const top = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${Number(v).toFixed(2)}`).join(' · ')
+    return `<div class="card">
+      <div class="img ${p.needs_attention ? 'blur' : ''}" onclick="this.classList.remove('blur')"><img src="${urls[i]}" alt=""></div>
+      <div class="body">
+        <div class="t">${esc(names[p.spot_id] || p.spot_id)}</div>
+        <div class="sub">${p.source === 'editor' ? 'Kaleap 编辑' : esc(p.display_name || '旅人')} · 上传于 ${ago(p.created_at)} · ${p.w}×${p.h} · ${p.person_count ?? '?'} 人</div>
+        <span class="badge ${p.consent_people ? 'b-grn' : 'b-red'}">${p.consent_people ? '✓' : '✗'} 画面里的人同意</span>
+        <span class="badge ${p.consent_no_kids ? 'b-grn' : 'b-red'}">${p.consent_no_kids ? '✓' : '✗'} 没有可认出的 13 岁以下孩子</span>
+        ${p.needs_attention ? '<span class="badge b-red">机器拿不准 / 被举报</span>' : ''}
+        <div class="sub mono">${esc(p.mod_provider || '没过机器审核')}${top ? ' · ' + esc(top) : ''}</div>
+        <div class="sub">看清楚:有没有能认出的孩子、路人是否明显、${sp.kind === 'theme' ? '是不是切题、有没有拍到家里门牌窗外这类能认出住处的东西' : '是不是这个机位、拍法危不危险'}。</div>
+        ${p.source === 'user' ? `<div class="acts" style="margin-top:6px">
+          <select data-n="${p.id}" title="编辑一句话:只有作者在「我发的」里看得到"><option value="">编辑一句话(可选,只给作者看)</option>
+            ${Object.entries(ENOTE).map(([k, l]) => `<option value="p:${k}">${l}</option>`).join('')}<option value="__own">自己写…</option></select>
+          <input data-nt="${p.id}" placeholder="自己写一句(120 字内)" style="display:none;flex:1" maxlength="120">
+          <label style="color:#fff;font-size:13px"><input type="checkbox" data-pk="${p.id}"> 编辑精选</label>
+          ${gaps.length ? `<select data-f="${p.id}"><option value="">补上了…(可选)</option>${gaps.map(g => `<option value="${g}">${GAPS[g]}</option>`).join('')}</select>` : ''}
+        </div>` : ''}
+        <div class="acts">
+          <button class="ok" data-a="approve" data-id="${p.id}">通过</button>
+          <select data-r="${p.id}">${Object.entries(REJECT).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+          <button class="bad" data-a="reject" data-id="${p.id}">拒绝</button>
+          <button class="danger" data-a="quarantine" data-id="${p.id}" title="疑似儿童性虐待图片:隔离保存 1 年,并向 NCMEC 报告">隔离</button>
+        </div>
+      </div></div>`
+  }).join('')
+  $('#list').querySelectorAll('select[data-n]').forEach(sel => sel.onchange = () => {
+    const box = $(`input[data-nt="${sel.dataset.n}"]`); box.style.display = sel.value === '__own' ? '' : 'none'
+  })
+  $('#list').querySelectorAll('button[data-a]').forEach(b => b.onclick = () => {
+    const id = b.dataset.id, a = b.dataset.a
+    if (a === 'quarantine' && !confirm('隔离 = 疑似儿童性虐待图片。文件锁存 1 年,你需要去 NCMEC 报告。确定?')) return
+    if (a === 'reject') return act(() => admin(a, { photo_id: id, note: $(`select[data-r="${id}"]`).value }), '已处理')
+    if (a !== 'approve') return act(() => admin(a, { photo_id: id }), '已处理')
+    const sel = $(`select[data-n="${id}"]`), own = $(`input[data-nt="${id}"]`)
+    const note = !sel ? undefined : sel.value === '__own' ? (own.value.trim() || undefined) : (sel.value || undefined)
+    const pick = $(`input[data-pk="${id}"]`)?.checked === true
+    const fill = $(`select[data-f="${id}"]`)?.value || undefined
+    const theme = (names[data.find(p => p.id === id)?.spot_id] || '').startsWith('【题目】')
+    act(() => admin('approve', { photo_id: id, note, pick, fill }), theme ? '已通过(题目照片马上公开)' : '已通过(用户照片满 24 小时上墙)')
+  })
+}
+
+// ── 举报:带 24 / 48 小时倒计时 ─────────────────────────────────────────
+async function reports() {
+  const { data, error } = await sb.from('reports').select('target_type,target_id,reason,note,created_at,reporter_signed_in')
+    .eq('state', 'open').order('created_at').limit(300)
+  if (error) throw error
+  if (!data.length) { $('#list').innerHTML = '<div class="empty">没有未处理的举报</div>'; return }
+  const by = {}
+  for (const r of data) (by[`${r.target_type}:${r.target_id}`] ||= []).push(r)
+  const photoIds = Object.keys(by).filter(k => k.startsWith('photo:')).map(k => k.slice(6))
+  const { data: photos } = photoIds.length
+    ? await sb.from('photos').select('id,spot_id,status,public_key,source,display_name').in('id', photoIds) : { data: [] }
+  const P = Object.fromEntries((photos || []).map(p => [p.id, p]))
+  const names = await spotName((photos || []).map(p => p.spot_id))
+  const rows = await Promise.all(Object.entries(by).map(async ([k, rs]) => {
+    const type = k.split(':')[0], id = k.slice(k.indexOf(':') + 1)
+    const first = Math.min(...rs.map(r => +new Date(r.created_at)))
+    const fast = rs.some(r => FAST.has(r.reason))
+    const left = (first + (fast ? 48 : 24) * 36e5 - Date.now()) / 36e5
+    const p = P[id]
+    let img = ''
+    if (p) img = p.public_key ? `${PUB}p/${p.public_key}/thumb.jpg` : await signed('photos-pending', `u/${p.id}/full.jpg`)
+    return `<div class="card">
+      ${type === 'photo' ? `<div class="img blur" onclick="this.classList.remove('blur')"><img src="${img}" alt=""></div>` : ''}
+      <div class="body">
+        <div class="t">${type === 'photo' ? esc(names[p?.spot_id] || '照片') : '机位 ' + esc(id.slice(0, 8))}</div>
+        <div class="sub">${rs.length} 人举报 · ${[...new Set(rs.map(r => REASON[r.reason] || r.reason))].join('、')} · 当前状态 ${esc(p?.status || '—')}</div>
+        <span class="badge ${left < 6 ? 'b-red' : 'b-amb'}">${left > 0 ? `还剩 ${left.toFixed(1)} 小时` : `已超时 ${(-left).toFixed(1)} 小时`}(${fast ? '私密影像 48h' : '24h'})</span>
+        ${rs.filter(r => r.note).map(r => `<div class="sub">「${esc(r.note)}」</div>`).join('')}
+        ${type === 'photo' ? `<div class="acts">
+          <button class="ok" data-a="restore" data-id="${id}" title="审过仍保留:之后的匿名举报不再自动下架">恢复</button>
+          <button class="bad" data-a="delete" data-id="${id}">删除</button>
+          ${p?.source === 'user' ? `<button class="bad" data-a="ban" data-id="${id}">删除并封号</button>` : ''}
+          <button class="danger" data-a="quarantine" data-id="${id}">隔离</button>
+          <button data-a="dismiss_reports" data-id="${id}">驳回举报</button>
+        </div>` : '<div class="sub">机位举报:去「机位」里改提示或下架。</div>'}
+      </div></div>`
+  }))
+  $('#list').innerHTML = rows.join('')
+  $('#list').querySelectorAll('button[data-a]').forEach(b => b.onclick = () => {
+    const a = b.dataset.a
+    if ((a === 'delete' || a === 'ban') && !confirm(a === 'ban' ? '删掉这张并封掉作者?' : '删掉这张?不能恢复。')) return
+    if (a === 'quarantine' && !confirm('隔离 = 疑似儿童性虐待图片。文件锁存 1 年,你需要去 NCMEC 报告。确定?')) return
+    act(() => admin(a, { photo_id: b.dataset.id }), '已处理')
+  })
+}
+
+// ── 机位 ──────────────────────────────────────────────────────────────
+let editing = null
+async function spots() {
+  const [{ data: list, error }, { data: cs }] = await Promise.all([
+    sb.from('spots').select('*').eq('kind', 'place').neq('status', 'retired').order('status').order('city_code').order('editor_order', { nullsFirst: false }),
+    sb.from('cities').select('code,name,name_zh').order('sort'),
+  ])
+  if (error) throw error
+  if (editing) return spotEditor(editing === 'new' ? {} : (list.find(s => s.id === editing) || {}), cs || [])
+  $('#list').innerHTML = `<div class="bar"><span class="muted">草稿要补:中英文名、城市、拍摄提示、安全档(必选),再发布。</span>
+    <button class="p" id="newSpot">新建机位</button></div>
+    <table class="tbl"><tr><th>机位</th><th>城市</th><th>安全档</th><th>状态</th><th></th></tr>
+    ${list.map(s => `<tr><td>${esc(s.name_zh || s.name)}<div class="muted mono">${s.lat?.toFixed(5)}, ${s.lng?.toFixed(5)} · ${s.radius_m}m</div></td>
+      <td>${esc(s.city_code || '—')}</td>
+      <td>${s.safety === 'ok' ? '正常' : s.safety === 'caution' ? '<span class="badge b-amb">注意</span>' : '<span class="need">未选</span>'}</td>
+      <td>${s.status === 'published' ? '<span class="badge b-grn">已发布</span>' : `<span class="badge">${s.status}</span>`}</td>
+      <td><button data-e="${s.id}">编辑</button></td></tr>`).join('')}</table>`
+  $('#newSpot').onclick = () => { editing = 'new'; render() }
+  $('#list').querySelectorAll('button[data-e]').forEach(b => b.onclick = () => { editing = b.dataset.e; render() })
+}
+
+async function spotEditor(s, cs) {
+  const f = (k, label, type = 'text', extra = '') =>
+    `<label>${label}</label><input name="${k}" type="${type}" value="${esc(s[k] ?? '')}" ${extra}>`
+  const ta = (k, label) => `<label>${label}</label><textarea name="${k}">${esc(s[k] ?? '')}</textarea>`
+  const coord0 = s.lat != null ? `${(+s.lat).toFixed(6)}, ${(+s.lng).toFixed(6)}` : ''
+  const isNew = !s.id
+  // 只留 4 样:照片、名字、位置、安全。其余收进「更多(可选)」,城市自动归。
+  $('#list').innerHTML = `<div class="bar"><button id="back">‹ 返回</button><b>${esc(s.name_zh || s.name || '新机位')}</b>
+      ${s.status ? `<span class="badge ${s.status === 'published' ? 'b-grn' : ''}">${s.status === 'published' ? '已发布' : s.status === 'draft' ? '草稿' : s.status}</span>` : ''}</div>
+    <div class="card" id="drop" style="display:block">
+      <div class="t">照片</div>
+      <input type="file" id="pick" accept="image/*" multiple style="margin:8px 0">
+      <div class="sub">也可以直接把照片拖到这个框里。照片里带 GPS 的会自动填位置。上传前在浏览器里删光位置和拍摄信息。</div>
+      <input id="credit" placeholder="署名:受邀摄影师的名字(不填 = Kaleap 编辑;先签好书面授权)" maxlength="40" style="width:100%;margin-top:6px">
+      <div id="upq" style="margin-top:8px"></div>
+    </div>
+    <form class="ed" id="ed">
+      <label>名字 *</label><input name="nm" value="${esc(s.name_zh || s.name || '')}" placeholder="中文英文都行">
+      <label>位置 *</label><div>
+        <input name="coord" value="${coord0}" placeholder="40.7033, -73.9881 —— 或粘贴谷歌 / 苹果地图链接" style="width:100%">
+        <div class="acts" style="margin-top:6px"><button type="button" id="hereBtn">📍 用我现在的位置</button>
+          <span class="muted" id="hereMsg" style="font-size:12px">站在拍照的位置上点;或选带 GPS 的照片</span></div></div>
+      <label>安全 *</label><div>
+        <label style="color:#fff;margin-right:16px"><input type="radio" name="safety" value="ok" ${s.safety === 'ok' ? 'checked' : ''}> 安全</label>
+        <label style="color:#fff"><input type="radio" name="safety" value="caution" ${s.safety === 'caution' ? 'checked' : ''}> 要注意(崖边、水边、车流旁…)</label>
+        <input name="warn" value="${esc(s.safety_note_zh || s.safety_note || '')}" placeholder="要注意时写一句提醒,比如:崖边没有护栏,别越过矮墙" style="width:100%;margin-top:6px;${s.safety === 'caution' ? '' : 'display:none'}">
+        <div class="muted" style="font-size:12px;margin-top:4px">栏杆外、无护栏崖边、水里、铁轨车道、私宅这类地方:别建。</div></div>
+      <label></label><div class="acts">
+        <button class="p" type="submit" data-st="published">保存并发布</button>
+        <button type="submit" data-st="draft">存为草稿</button>
+        ${s.status === 'published' ? '<button type="submit" class="bad" data-st="hidden">下架这个机位</button>' : ''}</div>
+      <details style="grid-column:1/-1;margin-top:8px"><summary class="muted" style="cursor:pointer">更多(可选):英文名、拍摄提示、最佳时段、城市、半径…</summary>
+        <div class="ed" style="margin-top:10px;border:none;padding:0">
+          ${f('name_en', '英文名(给美国用户)')}${f('landmark_zh', '地标')}
+          ${ta('shot_tip_zh', '拍摄提示')}${f('best_time_zh', '最佳时段')}
+          ${ta('shot_tip', '拍摄提示(英)')}${f('best_time', '最佳时段(英)')}${f('safety_note', '安全提醒(英)')}
+          <label>城市</label><select name="city_code" id="citySel"><option value="">自动</option>${cs.map(c => `<option value="${c.code}" ${c.code === s.city_code ? 'selected' : ''}>${esc(c.name_zh || c.name)}</option>`).join('')}</select>
+          ${f('radius_m', '半径(米,默认 50)', 'number', 'min="15" max="500"')}${f('heading_deg', '镜头朝向(度)', 'number', 'min="0" max="359"')}
+          <label>推荐姿势 id</label><input name="pose_ids" value="${esc((s.pose_ids || []).join(', '))}" placeholder="逗号分隔">
+          ${f('editor_order', '城市内排序', 'number')}
+          ${ta('editor_note_zh', '编辑手记(那天拍的时候的一句实话)')}${ta('editor_note', '编辑手记(英)')}
+          <label>这个机位还缺</label><div>${Object.entries(GAPS).map(([k, l]) =>
+            `<label style="color:#fff;margin-right:10px;font-size:13px"><input type="checkbox" name="gap_${k}" ${(s.wanted || []).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}
+            <div class="muted" style="font-size:12px">手机上显示「还缺:夜景 · 双人」;审核时勾「补上了」会自动拿掉。</div></div>
+        </div></details>
+    </form>
+    <h3 style="margin-top:22px">这个机位的照片</h3><div class="muted" style="font-size:12px;margin-bottom:8px">前 3 = 有效赞多的在前;同赞时按这里的顺序(↑↓ 调)。编辑不能置顶。「不进推荐」= 留在详情页,不进前 3。</div>
+    <div class="grid" id="phs"></div>`
+  $('#back').onclick = () => { editing = null; render() }
+  const ed = $('#ed')
+  ed.querySelectorAll('input[name=safety]').forEach(r => r.onchange = () => {
+    ed.warn.style.display = ed.safety.value === 'caution' ? '' : 'none'
+  })
+  let submitter = 'published'
+  ed.querySelectorAll('button[type=submit]').forEach(b => b.onclick = () => { submitter = b.dataset.st })
+  ed.onsubmit = async e => {
+    e.preventDefault()
+    const fd = Object.fromEntries(new FormData(ed))
+    const num = k => fd[k] === '' || fd[k] == null ? null : Number(fd[k])
+    const nm = (fd.nm || '').trim(), cjk = /[一-鿿]/.test(nm)
+    const c = parseCoord(fd.coord || '')
+    if (!nm) { toast('起个名字'); return }
+    if (!c) { toast('位置没填对:用照片 / 我现在的位置 / 粘贴坐标或地图链接'); return }
+    if (submitter === 'published' && !fd.safety) { toast('选一下:安全,还是要注意'); return }
+    const warn = (fd.warn || '').trim()
+    if (fd.safety === 'caution' && !warn) { toast('要注意的话,写一句提醒'); return }
+    const save = $('#ed').querySelector('button[data-st=published]'); save.disabled = true
+    try {
+      const city = fd.city_code || s.city_code || await cityFor(c.lat, c.lng)
+      const nameEn = (fd.name_en || '').trim()
+      const row = {
+        name: nameEn || (cjk ? (s.name && s.name !== s.name_zh ? s.name : nm) : nm),
+        name_zh: cjk ? nm : (s.name_zh || null),
+        landmark_zh: fd.landmark_zh || null,
+        city_code: city, lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6),
+        radius_m: num('radius_m') ?? 50, heading_deg: num('heading_deg') ?? c.heading ?? null,
+        safety: fd.safety || null,
+        safety_note_zh: fd.safety === 'caution' && /[一-鿿]/.test(warn) ? warn : null,
+        safety_note: fd.safety === 'caution' ? (fd.safety_note || (!/[一-鿿]/.test(warn) ? warn : null)) : null,
+        shot_tip: fd.shot_tip || null, shot_tip_zh: fd.shot_tip_zh || null,
+        best_time: fd.best_time || null, best_time_zh: fd.best_time_zh || null,
+        pose_ids: fd.pose_ids ? fd.pose_ids.split(',').map(x => x.trim()).filter(Boolean) : [],
+        editor_order: num('editor_order'), status: submitter, updated_at: new Date().toISOString(),
+        editor_note_zh: (fd.editor_note_zh || '').trim() || null, editor_note: (fd.editor_note || '').trim() || null,
+        wanted: Object.keys(GAPS).filter(k => fd['gap_' + k]),
+      }
+      const q = isNew ? sb.from('spots').insert(row).select() : sb.from('spots').update(row).eq('id', editing).select()
+      const { data, error } = await q
+      if (error) throw error
+      editing = data[0].id
+      if (queued.length) { toast('已保存,开始上传照片…'); await uploadPhotos(editing, queued, 0, $('#credit')?.value); queued = [] }
+      try { await admin('rebuild') } catch {}
+      toast(row.status === 'published' ? '已发布 —— 用户 1 公里内会看到,50 米内照片自动滑出'
+        : row.status === 'hidden' ? '已下架' : '已存为草稿(还不会推荐给用户)')
+      render()
+    } catch (err) { toast('没保存成:' + (err.message || err)); save.disabled = false }
+  }
+  let queued = []
+  $('#hereBtn').onclick = () => {
+    if (!navigator.geolocation) { toast('这个浏览器拿不到位置'); return }
+    $('#hereMsg').textContent = '定位中…'
+    navigator.geolocation.getCurrentPosition(p => {
+      ed.coord.value = `${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`
+      $('#hereMsg').textContent = `已填入(误差约 ${Math.round(p.coords.accuracy)} 米${p.coords.accuracy > 30 ? ',偏大:电脑定位不准,建议用照片或粘贴坐标' : ''})`
+    }, err => { $('#hereMsg').textContent = '没拿到位置:' + err.message },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 })
+  }
+  const takeFiles = async files => {
+    if (!files.length) return
+    if (!parseCoord(ed.coord.value)) {
+      for (const fl of files) {
+        const m = await readExif(fl)
+        if (m.lat != null) {
+          ed.coord.value = `${m.lat.toFixed(6)}, ${m.lng.toFixed(6)}`
+          if (m.heading != null && !ed.heading_deg.value) ed.heading_deg.value = Math.round(m.heading) % 360
+          $('#hereMsg').textContent = `已用照片「${fl.name}」里的位置`
+          break
+        }
+      }
+    }
+    if (isNew) {
+      queued.push(...files)
+      $('#upq').innerHTML = queued.map(q => `<div class="sub">⏳ ${esc(q.name)} —— 点「保存并发布」后上传</div>`).join('')
+      return
+    }
+    const { count } = await sb.from('photos').select('id', { count: 'exact', head: true }).eq('spot_id', s.id)
+    await uploadPhotos(s.id, files, count || 0, $('#credit')?.value)
+    try { await admin('rebuild') } catch {}
+    render()
+  }
+  $('#pick').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; await takeFiles(fs) }
+  const drop = $('#drop')
+  drop.ondragover = e => { e.preventDefault(); drop.style.borderColor = 'var(--amber)' }
+  drop.ondragleave = () => { drop.style.borderColor = '' }
+  drop.ondrop = async e => {
+    e.preventDefault(); drop.style.borderColor = ''
+    await takeFiles([...e.dataTransfer.files].filter(x => x.type.startsWith('image/') || /\.(jpe?g|png|heic)$/i.test(x.name)))
+  }
+  if (!s.id) return
+  const { data: ph } = await sb.from('photos').select('id,status,public_key,source,like_count,no_recommend,editor_order,display_name,likes_frozen,credit,editor_pick_at,fills')
+    .eq('spot_id', s.id).in('status', ['approved', 'pending_review', 'hidden']).order('editor_order', { nullsFirst: false }).order('created_at')
+  const list = ph || []
+  $('#phs').innerHTML = list.map((p, i) => `<div class="ph">
+      <img src="${p.public_key ? `${PUB}p/${p.public_key}/thumb.jpg` : ''}" alt="">
+      <div class="m"><div>${p.source === 'editor' ? (p.credit ? '受邀 · ' + esc(p.credit) : '编辑') : esc(p.display_name || '用户')} · ♡${p.like_count}${p.likes_frozen ? ' <span class="need">赞已冻结</span>' : ''}</div>
+        <div class="muted">${p.status}${p.no_recommend ? ' · 不进推荐' : ''}${p.editor_pick_at ? ' · 精选' : ''}${p.fills ? ' · 补上了' + (GAPS[p.fills] || p.fills) : ''}</div>
+        <div class="row"><button data-o="${i}" data-d="-1">↑</button><button data-o="${i}" data-d="1">↓</button>
+          ${p.status === 'approved' ? `<button data-pk="${p.id}" data-on="${!p.editor_pick_at}">${p.editor_pick_at ? '取消精选' : '精选'}</button>` : ''}
+          <button data-nr="${p.id}" data-on="${!p.no_recommend}">${p.no_recommend ? '进推荐' : '不进推荐'}</button>
+          ${p.likes_frozen ? `<button data-uf="${p.id}">解冻赞</button>` : ''}
+          ${p.status === 'approved' ? `<button class="bad" data-h="${p.id}">下架</button>` : ''}</div></div></div>`).join('') || '<div class="muted">还没有照片 —— 用 Mac 入库脚本传。</div>'
+  $('#phs').querySelectorAll('button[data-o]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.o, j = i + +b.dataset.d
+    if (j < 0 || j >= list.length) return
+    const ids = list.map(p => p.id); [ids[i], ids[j]] = [ids[j], ids[i]]
+    act(() => admin('order', { photo_ids: ids }), '顺序已改')
+  })
+  $('#phs').querySelectorAll('button[data-nr]').forEach(b => b.onclick = () => act(() => admin('no_recommend', { photo_id: b.dataset.nr, on: b.dataset.on === 'true' }), '已改'))
+  $('#phs').querySelectorAll('button[data-uf]').forEach(b => b.onclick = () => act(() => admin('unfreeze_likes', { photo_id: b.dataset.uf }), '已解冻'))
+  $('#phs').querySelectorAll('button[data-pk]').forEach(b => b.onclick = () => act(() => admin('pick', { photo_id: b.dataset.pk, on: b.dataset.on === 'true' }), '已改(社区「编辑精选」一栏)'))
+  $('#phs').querySelectorAll('button[data-h]').forEach(b => b.onclick = () => confirm('下架这张?') && act(() => admin('hide', { photo_id: b.dataset.h }), '已下架'))
+}
+
+// ── 照片上传:浏览器里转正、缩图、删元数据(画到 canvas 再导出,EXIF 一个字节都带不过去)──
+async function readExif(file) {
+  const out = { lat: null, lng: null, heading: null, taken: null }
+  try {
+    const b = new DataView(await file.slice(0, 256 * 1024).arrayBuffer())
+    if (b.getUint16(0) !== 0xFFD8) return out
+    let i = 2
+    while (i + 4 < b.byteLength) {
+      const m = b.getUint16(i), len = b.getUint16(i + 2)
+      if (m === 0xFFE1 && b.getUint32(i + 4) === 0x45786966) {            // 'Exif'
+        const t = i + 10, le = b.getUint16(t) === 0x4949
+        const u16 = o => b.getUint16(t + o, le), u32 = o => b.getUint32(t + o, le)
+        const rat = o => u32(o) / (u32(o + 4) || 1)
+        const ifd = o => { const n = u16(o), e = {}; for (let k = 0; k < n; k++) { const p = o + 2 + k * 12; e[u16(p)] = p } return e }
+        const ascii = (p) => { const c = u32(p + 4), off = c > 4 ? u32(p + 8) : p + 8; let r = ''; for (let k = 0; k < c - 1; k++) r += String.fromCharCode(b.getUint8(t + off + k)); return r }
+        const ifd0 = ifd(u32(4))
+        if (ifd0[0x8769]) { const ex = ifd(u32(ifd0[0x8769] + 8)); if (ex[0x9003]) {
+          const v = ascii(ex[0x9003]).match(/(\d+):(\d+):(\d+) (\d+):(\d+)/)
+          if (v) out.taken = new Date(+v[1], +v[2] - 1, +v[3], +v[4], +v[5]) } }
+        if (ifd0[0x8825]) {
+          const g = ifd(u32(ifd0[0x8825] + 8))
+          const dms = p => { const o = u32(p + 8); return rat(o) + rat(o + 8) / 60 + rat(o + 16) / 3600 }
+          if (g[2] && g[4]) {
+            out.lat = dms(g[2]) * (g[1] && ascii(g[1]) === 'S' ? -1 : 1)
+            out.lng = dms(g[4]) * (g[3] && ascii(g[3]) === 'W' ? -1 : 1)
+          }
+          if (g[17]) out.heading = rat(u32(g[17] + 8))
+        }
+        break
+      }
+      if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) break
+      i += 2 + len
+    }
+  } catch {}
+  return out
+}
+function daypart(t) {
+  const h = t.getHours() + t.getMinutes() / 60
+  return h >= 5 && h < 7 ? 'dawn' : h < 11 && h >= 7 ? 'morning' : h < 14 && h >= 11 ? 'noon'
+    : h < 17 && h >= 14 ? 'afternoon' : h < 19.5 && h >= 17 ? 'golden' : h < 20.5 && h >= 19.5 ? 'blue' : 'night'
+}
+async function toJpeg(bmp, max, q) {
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
+  const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k)
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, w, h)
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q))
+  return { blob, w, h }
+}
+async function uploadPhotos(spotId, files, startOrder, credit) {
+  const box = $('#upq')
+  box.innerHTML = files.map((f, i) => `<div class="sub" id="uq${i}">⏳ ${esc(f.name)}</div>`).join('')
+  const set = (i, t) => { const el = document.getElementById('uq' + i); if (el) el.textContent = `${t} ${files[i].name}` }
+  for (let i = 0; i < files.length; i++) {
+    try {
+      set(i, '处理中…')
+      const meta = await readExif(files[i])
+      let bmp
+      try { bmp = await createImageBitmap(files[i], { imageOrientation: 'from-image' }) }
+      catch { throw new Error('浏览器读不了这张(HEIC?换 Safari 或导出成 JPEG)') }
+      const full = await toJpeg(bmp, 1440, 0.88), thumb = await toJpeg(bmp, 480, 0.72)
+      const t = meta.taken
+      const r = await admin('editor_create', {
+        spot_id: spotId, w: full.w, h: full.h, tw: thumb.w, th: thumb.h,
+        daypart: t ? daypart(t) : null,
+        taken_month: t ? `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}` : null,
+        editor_order: startOrder + i,
+        credit: (credit || '').trim() || null,
+      })
+      set(i, '上传中…')
+      for (const [sig, blob] of [[r.full, full.blob], [r.thumb, thumb.blob]]) {
+        const { error } = await sb.storage.from(r.bucket).uploadToSignedUrl(sig.path, sig.token, blob, { contentType: 'image/jpeg', upsert: true })
+        if (error) throw error
+      }
+      const fin = await admin('editor_finalize', { photo_id: r.photo_id })
+      set(i, fin.status === 'approved' ? '✓ 已公开' : fin.status === 'rejected' ? '✗ 文件没通过检查' : '· 进了审核队列(机器拿不准)')
+    } catch (e) { set(i, '✗ ' + e.message) }
+  }
+}
+
+// ── 本周题目:「没有坐标的机位」。发布、审核、点赞、举报全复用照片那一套(11-11)──────────
+let editingTheme = null
+function weekRange() {
+  const d = new Date(), day = (d.getDay() + 6) % 7   // 周一 = 0
+  const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day)
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6)
+  const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+  return [f(mon), f(sun)]
+}
+async function themes() {
+  const { data: list, error } = await sb.from('spots').select('*').eq('kind', 'theme').neq('status', 'retired')
+    .order('theme_starts', { ascending: false })
+  if (error) throw error
+  if (editingTheme) return themeEditor(editingTheme === 'new' ? {} : (list.find(t => t.id === editingTheme) || {}))
+  const today = new Date().toISOString().slice(0, 10)
+  $('#list').innerHTML = `<div class="bar"><span class="muted">题目照片只收 7 天内用 Kaleap 拍的,不带地点,审核通过马上公开。出题避开「在家拍」和危险拍法,偏向容易拿到同意、在哪都能拍的。</span>
+    <button class="p" id="newTheme">新建题目</button></div>
+    <table class="tbl"><tr><th>题目</th><th>日期</th><th>状态</th><th></th></tr>
+    ${list.map(t => `<tr><td>${esc(t.name_zh || t.name)}<div class="muted">${esc(t.shot_tip_zh || t.shot_tip || '')}</div></td>
+      <td class="mono">${t.theme_starts} → ${t.theme_ends}${t.status === 'published' && t.theme_starts <= today && t.theme_ends >= today ? ' <span class="badge b-grn">进行中</span>' : ''}</td>
+      <td>${t.status === 'published' ? '<span class="badge b-grn">已发布</span>' : `<span class="badge">${esc(t.status)}</span>`}</td>
+      <td><button data-e="${t.id}">编辑</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">还没有题目</td></tr>'}</table>`
+  $('#newTheme').onclick = () => { editingTheme = 'new'; render() }
+  $('#list').querySelectorAll('button[data-e]').forEach(b => b.onclick = () => { editingTheme = b.dataset.e; render() })
+}
+async function themeEditor(t) {
+  const isNew = !t.id
+  const [d0, d1] = weekRange()
+  const ta = (k, label, ph = '') => `<label>${label}</label><textarea name="${k}" placeholder="${ph}">${esc(t[k] ?? '')}</textarea>`
+  $('#list').innerHTML = `<div class="bar"><button id="back">‹ 返回</button><b>${esc(t.name_zh || t.name || '新题目')}</b>
+      ${t.status ? `<span class="badge ${t.status === 'published' ? 'b-grn' : ''}">${t.status === 'published' ? '已发布' : t.status === 'draft' ? '草稿' : esc(t.status)}</span>` : ''}</div>
+    <form class="ed" id="ted">
+      <label>题目 *</label><input name="name_zh" value="${esc(t.name_zh || '')}" placeholder="窗边光人像">
+      <label>英文 *</label><input name="name" value="${esc(t.name || '')}" placeholder="Window-light portrait">
+      ${ta('shot_tip_zh', '一句说明', '靠近窗户,让光从侧面落在脸上')}${ta('shot_tip', '说明(英)')}
+      ${ta('editor_note_zh', '编辑手记(可选)')}${ta('editor_note', '手记(英)')}
+      <label>开始 *</label><input name="theme_starts" type="date" value="${t.theme_starts || d0}">
+      <label>结束 *</label><input name="theme_ends" type="date" value="${t.theme_ends || d1}">
+      <label></label><div class="acts"><button class="p" type="submit" data-st="published">保存并发布</button>
+        <button type="submit" data-st="draft">存为草稿</button>
+        ${t.status === 'published' ? '<button type="submit" class="bad" data-st="hidden">下架</button>' : ''}</div>
+    </form>
+    ${isNew ? '<div class="muted" style="margin-top:12px">先保存,再传示范照片。</div>' : `
+    <div class="card" id="drop" style="display:block;margin-top:14px"><div class="t">示范照片(编辑 / 受邀摄影师)</div>
+      <input type="file" id="pick" accept="image/*" multiple style="margin:8px 0">
+      <input id="credit" placeholder="署名:受邀摄影师的名字(不填 = Kaleap 编辑;先签好书面授权)" maxlength="40" style="width:100%">
+      <div id="upq" style="margin-top:8px"></div></div>
+    <h3 style="margin-top:22px">这个题目的照片</h3><div class="grid" id="phs"></div>`}`
+  $('#back').onclick = () => { editingTheme = null; render() }
+  const ed = $('#ted')
+  let submitter = 'published'
+  ed.querySelectorAll('button[type=submit]').forEach(b => b.onclick = () => { submitter = b.dataset.st })
+  ed.onsubmit = async e => {
+    e.preventDefault()
+    const fd = Object.fromEntries(new FormData(ed))
+    const v = k => (fd[k] || '').trim() || null
+    if (!v('name_zh') || !v('name')) { toast('中英文题目都要填'); return }
+    if (!fd.theme_starts || !fd.theme_ends || fd.theme_ends < fd.theme_starts) { toast('日期不对:结束要在开始之后'); return }
+    const row = {
+      kind: 'theme', name: v('name'), name_zh: v('name_zh'), shot_tip: v('shot_tip'), shot_tip_zh: v('shot_tip_zh'),
+      editor_note: v('editor_note'), editor_note_zh: v('editor_note_zh'),
+      theme_starts: fd.theme_starts, theme_ends: fd.theme_ends, lat: null, lng: null, city_code: null,
+      status: submitter, updated_at: new Date().toISOString(),
+    }
+    try {
+      const q = isNew ? sb.from('spots').insert(row).select() : sb.from('spots').update(row).eq('id', t.id).select()
+      const { data, error } = await q
+      if (error) throw error
+      editingTheme = data[0].id
+      try { await admin('rebuild') } catch {}
+      toast(row.status === 'published' ? '已发布 —— 手机上「社区」顶上出题目卡(最晚 1 小时)' : row.status === 'hidden' ? '已下架' : '已存为草稿')
+      render()
+    } catch (err) { toast('没保存成:' + (err.message || err)) }
+  }
+  if (isNew) return
+  $('#pick').onchange = async e => {
+    const fs = [...e.target.files]; e.target.value = ''
+    if (!fs.length) return
+    const { count } = await sb.from('photos').select('id', { count: 'exact', head: true }).eq('spot_id', t.id)
+    await uploadPhotos(t.id, fs, count || 0, $('#credit').value)
+    try { await admin('rebuild') } catch {}
+    render()
+  }
+  const { data: ph } = await sb.from('photos').select('id,status,public_key,source,like_count,display_name,credit,editor_pick_at')
+    .eq('spot_id', t.id).in('status', ['approved', 'pending_review', 'hidden']).order('created_at', { ascending: false })
+  $('#phs').innerHTML = (ph || []).map(p => `<div class="ph">
+      <img src="${p.public_key ? `${PUB}p/${p.public_key}/thumb.jpg` : ''}" alt="">
+      <div class="m"><div>${p.source === 'editor' ? (p.credit ? '受邀 · ' + esc(p.credit) : '编辑') : esc(p.display_name || '旅人')} · ♡${p.like_count}</div>
+        <div class="muted">${esc(p.status)}${p.editor_pick_at ? ' · 精选' : ''}</div>
+        <div class="row">${p.status === 'approved' ? `<button data-pk="${p.id}" data-on="${!p.editor_pick_at}">${p.editor_pick_at ? '取消精选' : '精选'}</button>
+          <button class="bad" data-h="${p.id}">下架</button>` : ''}</div></div></div>`).join('') || '<div class="muted">还没有照片</div>'
+  $('#phs').querySelectorAll('button[data-pk]').forEach(b => b.onclick = () => act(() => admin('pick', { photo_id: b.dataset.pk, on: b.dataset.on === 'true' }), '已改'))
+  $('#phs').querySelectorAll('button[data-h]').forEach(b => b.onclick = () => confirm('下架这张?') && act(() => admin('hide', { photo_id: b.dataset.h }), '已下架'))
+}
+
+// ── 城市 ──────────────────────────────────────────────────────────────
+async function cities() {
+  const { data, error } = await sb.from('cities').select('*').order('sort')
+  if (error) throw error
+  $('#list').innerHTML = `<table class="tbl"><tr><th>代码</th><th>英文</th><th>中文</th><th>国家</th><th>排序</th></tr>
+    ${data.map(c => `<tr><td class="mono">${esc(c.code)}</td><td>${esc(c.name)}</td><td>${esc(c.name_zh)}</td><td>${esc(c.country)}</td><td>${c.sort}</td></tr>`).join('')}</table>
+    <h3>加一座城</h3><form class="ed" id="cf">
+      <label>代码 *</label><input name="code" placeholder="nyc">
+      <label>英文名 *</label><input name="name" placeholder="New York">
+      <label>中文名</label><input name="name_zh" placeholder="纽约">
+      <label>国家 *</label><input name="country" value="US">
+      <label>纬度 / 经度</label><input name="ll" placeholder="40.7128, -74.0060">
+      <label>排序</label><input name="sort" type="number" value="100">
+      <label></label><div><button class="p" type="submit">保存</button></div></form>`
+  $('#cf').onsubmit = async e => {
+    e.preventDefault()
+    const fd = Object.fromEntries(new FormData(e.target))
+    const [lat, lng] = (fd.ll || '').split(',').map(x => Number(x.trim()))
+    const { error } = await sb.from('cities').upsert({ code: fd.code.trim(), name: fd.name.trim(), name_zh: fd.name_zh || null,
+      country: fd.country.trim().toUpperCase(), lat: isFinite(lat) ? lat : null, lng: isFinite(lng) ? lng : null, sort: Number(fd.sort) || 100 })
+    if (error) toast('失败:' + error.message); else { toast('已保存'); render() }
+  }
+}
+
+// ── 管理员:只有所有者(owner)能加、删、给登录链接 ─────────────────────────────
+async function editors() {
+  let list
+  try { list = (await admin('list_editors')).editors || [] }
+  catch (e) {
+    $('#list').innerHTML = `<div class="empty">${e.message === 'owner_only' ? '只有所有者能管理管理员' : '出错:' + esc(e.message)}</div>`
+    return
+  }
+  $('#list').innerHTML = `
+    <div class="card" style="display:block;max-width:640px">
+      <div class="t">加一个管理员</div>
+      <div class="sub">填对方邮箱就行,不用设密码。加好后点他那一行的「生成登录链接」,把链接私下发给他;
+        他点链接进来后,点右上角「改密码」给自己设密码,以后用邮箱 + 密码登录。</div>
+      <div class="acts"><input id="edEmail" type="email" placeholder="对方邮箱" style="flex:1;min-width:220px;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:#111;color:#fff">
+        <select id="edRole" style="padding:9px;border-radius:8px;background:#111;color:#fff;border:1px solid var(--line)">
+          <option value="editor">编辑(审核、建机位、管照片)</option><option value="owner">所有者(还能管理管理员)</option></select>
+        <button class="p" id="edAdd">加为管理员</button></div>
+      <div class="sub" id="edMsg"></div>
+    </div>
+    <table class="tbl"><tr><th>邮箱</th><th>身份</th><th>最近登录</th><th></th></tr>
+    ${list.map(u => `<tr><td>${esc(u.email)}</td><td>${u.role === 'owner' ? '所有者' : '编辑'}</td>
+      <td class="muted">${u.last_sign_in_at ? ago(u.last_sign_in_at) : '还没登录过'}</td>
+      <td><button data-link="${u.user_id}">生成登录链接</button> <button class="bad" data-rm="${u.user_id}">移除</button></td></tr>`).join('')}</table>
+    <div id="linkBox"></div>`
+  $('#edAdd').onclick = async () => {
+    const email = $('#edEmail').value.trim()
+    if (!email) { $('#edMsg').textContent = '先填邮箱'; return }
+    try { await admin('add_editor', { email, role: $('#edRole').value }); toast('已加为管理员'); render() }
+    catch (e) { $('#edMsg').textContent = '没加成:' + e.message }
+  }
+  $('#list').querySelectorAll('button[data-rm]').forEach(b => b.onclick = () =>
+    confirm('移除这个管理员?他的账号还在,只是进不了后台。') && act(() => admin('remove_editor', { user_id: b.dataset.rm }), '已移除'))
+  $('#list').querySelectorAll('button[data-link]').forEach(b => b.onclick = async () => {
+    try {
+      const { link } = await admin('login_link', { user_id: b.dataset.link, redirect_to: location.origin + location.pathname })
+      $('#linkBox').innerHTML = `<div class="card" style="display:block;margin-top:12px">
+        <div class="t">一次性登录链接(约 1 小时内有效,用过就作废)</div>
+        <textarea readonly style="width:100%;height:70px;margin:8px 0;background:#111;color:#fff;border:1px solid var(--line);border-radius:8px;padding:8px">${esc(link)}</textarea>
+        <div class="acts"><button class="p" id="cpLink">复制</button></div>
+        <div class="sub">私下发给对方(微信、短信都行),别发到群里。对方点开就进后台了,进来后让他点「改密码」。</div></div>`
+      $('#cpLink').onclick = async () => { await navigator.clipboard.writeText(link); toast('已复制') }
+    } catch (e) { toast('没生成:' + e.message) }
+  })
+}
+
+// ── 免登录下架申请 ─────────────────────────────────────────────────────
+async function takedown() {
+  const { data, error } = await sb.from('takedown_requests').select('*').order('created_at', { ascending: false }).limit(100)
+  if (error) throw error
+  $('#list').innerHTML = data.length ? `<table class="tbl"><tr><th>时间</th><th>理由</th><th>链接 / 描述</th><th>联系方式</th><th>匹配到照片</th></tr>
+    ${data.map(r => `<tr><td>${ago(r.created_at)}</td><td>${esc(REASON[r.reason] || r.reason)}</td><td><div class="mono">${esc(r.url)}</div>${esc(r.details)}</td>
+      <td>${esc(r.contact)}</td><td>${r.photo_id ? '是(已先藏起,去「举报」处理)' : '<span class="need">否 —— 手动找</span>'}</td></tr>`).join('')}</table>`
+    : '<div class="empty">没有下架申请</div>'
+}
+
+// ── 服务器端开关 ───────────────────────────────────────────────────────
+async function config() {
+  const { data, error } = await sb.from('app_config').select('*').order('key')
+  if (error) throw error
+  const LABEL = { like_requires_signin: '点赞要 Apple 登录(发现刷赞时打开)', user_publish_delay_hours: '用户照片上传后几小时才上墙',
+    like_count_after_hours: '新号的赞几小时后计入', like_spike_per_hour: '一小时内赞超过多少就冻结', likes_per_hour: '每人每小时最多赞',
+    likes_per_day: '每人每天最多赞', user_uploads_per_day: '每人每天最多发', user_uploads_per_spot_day: '每人每机位每天最多发' }
+  $('#list').innerHTML = `<table class="tbl"><tr><th>开关</th><th>值</th><th></th></tr>${data.map(r => `<tr>
+    <td>${esc(LABEL[r.key] || r.key)}<div class="muted mono">${esc(r.key)}</div></td>
+    <td><input data-k="${esc(r.key)}" value="${esc(JSON.stringify(r.value))}" style="width:90px;background:#111;color:#fff;border:1px solid var(--line);border-radius:6px;padding:5px"></td>
+    <td><button data-s="${esc(r.key)}">保存</button></td></tr>`).join('')}</table>`
+  $('#list').querySelectorAll('button[data-s]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.s; let v
+    try { v = JSON.parse($(`input[data-k="${k}"]`).value) } catch { toast('值要是 true / false / 数字'); return }
+    const { error } = await sb.from('app_config').update({ value: v }).eq('key', k)
+    toast(error ? '失败:' + error.message : '已保存(手机最多几小时内跟上)')
+  })
+}
+
+async function log() {
+  const { data, error } = await sb.from('admin_log').select('*').order('at', { ascending: false }).limit(200)
+  if (error) throw error
+  $('#list').innerHTML = `<table class="tbl"><tr><th>时间</th><th>操作</th><th>对象</th><th>详情</th></tr>${data.map(r => `<tr>
+    <td>${ago(r.at)}</td><td>${esc(r.action)}</td><td class="mono">${esc((r.target || '').slice(0, 8))}</td><td class="mono">${esc(JSON.stringify(r.detail))}</td></tr>`).join('')}</table>`
+}
+
+async function usage() {
+  const { data: users, error } = await sb.rpc('usage_by_user')
+  if (error) throw error
+  const { data: models } = await sb.rpc('usage_by_model')
+  $('#list').innerHTML = `<h3>按设备(30 天)</h3><table class="tbl"><tr><th>设备</th><th>会话</th><th>云端</th><th>token</th><th>最近</th></tr>
+    ${(users || []).map(u => `<tr><td class="mono">${esc((u.user_id || '').slice(0, 8))}</td><td>${u.sessions}</td><td>${u.cloud_calls}</td><td>${Number(u.tokens).toLocaleString()}</td><td>${u.last_active ? ago(u.last_active) : '—'}</td></tr>`).join('')}</table>
+    <h3>按模型</h3><table class="tbl"><tr><th>模型</th><th>调用</th><th>token</th></tr>${(models || []).map(m => `<tr><td class="mono">${esc(m.model)}</td><td>${m.calls}</td><td>${Number(m.tokens).toLocaleString()}</td></tr>`).join('')}</table>`
+}
+
+boot()
+</script>
+</body>
+</html>
